@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>heart.PROTOCOL_v2.0</title>
+<style>
+:root{--red:#e83d68;--green:#73e5a0}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-height:100%;background:#000;color:#eee}
+body{min-height:100svh;display:flex;justify-content:center;align-items:center;padding:24px 18px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;overflow:hidden}
+main{width:min(100%,520px);min-height:88svh;display:flex;flex-direction:column;justify-content:center;position:relative}
+#terminal{width:100%;padding:0 4px;transition:opacity .65s ease}
+.line{font-size:clamp(12px,3.2vw,15px);line-height:2.05;letter-spacing:.015em;white-space:pre-wrap}
+.red{color:var(--red)} .white{color:#f1edf0} .green{color:var(--green)}
+#bootline{min-height:30px}
+#prompt{margin-top:22px;color:#e8e0e4;font-size:clamp(12px,3.1vw,14px);line-height:1.9;opacity:0;transform:translateY(7px);transition:opacity .7s,transform .7s}
+#prompt.show{opacity:1;transform:none}
+button{display:flex;align-items:center;gap:9px;margin-top:22px;padding:14px 18px;min-height:48px;border:1px solid #ec426c;background:#a9143d;color:#fff;font:700 11px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 0 18px #d21c4c35;opacity:0;transform:translateY(8px);transition:opacity .7s,transform .7s,box-shadow .3s;cursor:pointer}
+button.show{opacity:1;transform:none}
+button:active{box-shadow:0 0 30px #f04472a0;transform:scale(.98)}
+#hint{font-size:10px;color:#777;margin-top:16px;opacity:0;transition:opacity .7s}
+#hint.show{opacity:1}
+#heartStage{display:none;width:100%;align-items:center;justify-content:center;flex-direction:column;opacity:0;transition:opacity 1.3s ease}
+#heartCanvas{width:min(100%,500px);height:auto;overflow:visible}
+#heartCaption{color:#c7a2ad;font-size:11px;letter-spacing:.08em;margin-top:4px;opacity:0;transition:opacity 1.5s}
+#heartCaption.show{opacity:1}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<main>
+<section id="terminal">
+  <div class="line red" id="bootline"><span id="bootText"></span><span id="cursor">▌</span></div>
+  <div class="line white" id="statusLine">[status] <span id="statusValue"> </span></div>
+  <div id="prompt">&gt; Секретное сообщение для тебя, открой его</div>
+  <button id="openButton" type="button"><span>♙</span> Секретное сообщение</button>
+  <div id="hint">(или просто нажми в любом месте)</div>
+</section>
+<section id="heartStage">
+  <canvas id="heartCanvas" width="900" height="760" aria-label="Сердце из слов на разных языках"></canvas>
+  <div id="heartCaption">♡</div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const boot='[system] Initializing heart.PROTOCOL_v2.0...';
+let n=0;
+function typeBoot(){
+  if(n<=boot.length){$('bootText').textContent=boot.slice(0,n++);setTimeout(typeBoot,42);}
+  else{
+    $('cursor').style.display='none';
+    setTimeout(()=>{
+      $('statusValue').textContent='READY';
+      $('statusValue').className='green';
+      setTimeout(()=>{$('prompt').classList.add('show');setTimeout(()=>{$('openButton').classList.add('show');$('hint').classList.add('show');},550);},500);
+    },350);
+  }
+}
+setTimeout(typeBoot,650);
+
+const phrases=[
+ 'Я тебя люблю','Te amo','愛してる','Je t’aime','I love you','Ti amo',
+ 'Ich liebe dich','사랑해','Я тебя люблю','Aishiteru','Te quiero',
+ 'Люблю тебя','Seni seviyorum','我爱你','Kocham cię','Mon amour',
+ 'Ты моё счастье','Я тебя люблю','Eu te amo','愛してる','Mi corazón',
+ 'J’agapó','Я тебя люблю','Любимая','Forever','Je t’aime','Te amo',
+ 'Saranghae','Ich liebe dich','Kocham cię','Ты мой мир','Ti amo'
+];
+const canvas=$('heartCanvas'),ctx=canvas.getContext('2d');
+let particles=[],startTime=0,raf=0;
+function makeHeart(){
+  particles=[];
+  const cols=64,rows=54;
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const x=(c/(cols-1))*2.7-1.35;
+      const y=1.25-(r/(rows-1))*2.5;
+      const v=Math.pow(x*x+y*y-1,3)-x*x*y*y*y;
+      if(v<=0){
+        const index=particles.length;
+        particles.push({x:68+c*12.0,y:34+r*12.5,text:phrases[index%phrases.length],
+          delay:(r/rows)*2600+((c*17+r*11)%90),size:(index%6===0?11:9),
+          tone:index%9===0?'#fff0f4':(index%3===0?'#f36a8c':'#d63864')});
+      }
+    }
+  }
+}
+function frame(now){
+  const elapsed=now-startTime;
+  ctx.clearRect(0,0,900,760);
+  const pulse=1+Math.sin(elapsed/520)*.012;
+  ctx.save();ctx.translate(450,380);ctx.scale(pulse,pulse);ctx.translate(-450,-380);
+  for(const p of particles){
+    const t=Math.max(0,Math.min(1,(elapsed-p.delay)/420));
+    if(t<=0)continue;
+    const flicker=.78+.22*Math.sin((elapsed+p.delay)/170);
+    ctx.globalAlpha=t*flicker;
+    ctx.fillStyle=p.tone;
+    ctx.shadowColor='#ef376b';
+    ctx.shadowBlur=t>0.85?4:1;
+    ctx.font=`${p.size}px ui-monospace,Menlo,monospace`;
+    ctx.textAlign='center';
+    ctx.fillText(p.text,p.x,p.y);
+  }
+  ctx.restore();ctx.globalAlpha=1;ctx.shadowBlur=0;
+  if(elapsed<9000)raf=requestAnimationFrame(frame);
+}
+function reveal(){
+  $('openButton').disabled=true;
+  $('terminal').style.opacity='0';
+  setTimeout(()=>{
+    $('terminal').style.display='none';
+    $('heartStage').style.display='flex';
+    makeHeart();startTime=performance.now();
+    requestAnimationFrame(()=>{$('heartStage').style.opacity='1';raf=requestAnimationFrame(frame);});
+    setTimeout(()=>$('heartCaption').classList.add('show'),4600);
+  },700);
+}
+$('openButton').addEventListener('click',reveal);
+</script>
+</body>
+</html>
